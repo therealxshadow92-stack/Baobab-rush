@@ -1,0 +1,258 @@
+# Index.html  
+  
+<!DOCTYPE html>  
+<html lang="fr">  
+<head>  
+<meta charset="UTF-8">  
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">  
+<title>BAOBAB RUSH - Jeu Africain</title>  
+<style>  
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}  
+body{background:#1a0f00;font-family:Arial, sans-serif;overflow:hidden;display:flex;justify-content:center;align-items:center;height:100vh;height:100dvh}  
+#wrap{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;max-height:920px;background:#ff9a3d;overflow:hidden}  
+canvas{display:block;width:100%;height:100%;touch-action:none}  
+#hud{position:absolute;top:0;left:0;right:0;padding:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:10}  
+.badge{background:rgba(0,0,0,.65);color:#fff;padding:6px 12px;border-radius:20px;font-weight:900;font-size:14px;border:2px solid #ffcc00}  
+#scoreBox{text-align:center}  
+#score{font-size:28px;line-height:1}  
+#coins{font-size:18px;color:#ffd700}  
+#pauseBtn{pointer-events:auto;width:48px;height:48px;border-radius:12px;border:3px solid #fff;background:#222;color:#fff;font-size:20px;cursor:pointer}  
+#menu,#over{position:absolute;inset:0;background:linear-gradient(180deg,#ff8c00,#8b4513);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;text-align:center;z-index:20}  
+#over{display:none;background:rgba(0,0,0,.85)}  
+h1{font-size:52px;color:#ffcc00;-webkit-text-stroke:2px #5a2d00;text-shadow:0 4px 0 #5a2d00,0 8px 20px rgba(0,0,0,.5);line-height:.9}  
+h1 span{display:block;color:#fff;font-size:38px;-webkit-text-stroke:2px #008080}  
+p{color:#fff;margin:12px 0;font-weight:700}  
+.bigBtn{background:#ffcc00;color:#5a2d00;border:4px solid #fff;padding:16px 32px;border-radius:50px;font-size:22px;font-weight:900;cursor:pointer;box-shadow:0 6px 0 #b8860b;margin:8px}  
+.bigBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #b8860b}  
+.small{font-size:13px;color:#ffe9b0}  
+#controls{display:flex;gap:8px;margin-top:10px}  
+.cBtn{width:64px;height:64px;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.9);font-size:28px;cursor:pointer}  
+#best{color:#ffcc00;font-size:18px;font-weight:900}  
+input{padding:12px;border-radius:12px;border:none;width:90%;max-width:280px;text-align:center;font-size:16px;font-weight:700;margin:8px 0}  
+#power{position:absolute;top:70px;left:10px;background:#ff00aa;color:#fff;padding:5px 10px;border-radius:20px;font-weight:900;display:none;z-index:10}  
+</style>  
+</head>  
+<body>  
+<div id="wrap">  
+<canvas id="game" width="430" height="760"></canvas>  
+<div id="hud">  
+  <div class="badge">🌳 BAOBAB RUSH</div>  
+  <div id="scoreBox" class="badge"><div>SCORE</div><div id="score">0</div><div id="coins">🪙 0</div></div>  
+  <button id="pauseBtn">⏸️</button>  
+</div>  
+<div id="power">⚡ 2X ACTIF !</div>  
+  
+<div id="menu">  
+  <div style="font-size:70px">🌳🏃🏿</div>  
+  <h1>BAOBAB<span>RUSH</span></h1>  
+  <p>🇨🇩 Le Subway Surfers Africain !<br>Evite les obstacles, ramasse les pièces baobab !</p>  
+  <p id="best">🏆 Record : 0</p>  
+  <button class="bigBtn" onclick="startGame()">▶️ JOUER</button>  
+  <p class="small">⌨️ PC : ← → pour changer de voie<br>↑ / Espace = Sauter | ↓ = Glisser<br>📱 Tel : Glisse ton doigt</p>  
+  <div id="controls">  
+    <button class="cBtn" onclick="move(-1)">⬅️</button>  
+    <button class="cBtn" onclick="doJump()">⬆️</button>  
+    <button class="cBtn" onclick="doSlide()">⬇️</button>  
+    <button class="cBtn" onclick="move(1)">➡️</button>  
+  </div>  
+  <p class="small">Code PRO : Entre ton code pour débloquer 2X</p>  
+  <input id="codeInput" placeholder="Ex: KOLWEZI-2026">  
+  <button class="bigBtn" style="font-size:16px;padding:10px 20px" onclick="checkCode()">🔓 Débloquer PRO</button>  
+  <p id="codeMsg" class="small"></p>  
+</div>  
+  
+<div id="over">  
+  <div style="font-size:60px">💥🌳</div>  
+  <h1 style="font-size:40px">GAME OVER</h1>  
+  <p id="finalScore" style="font-size:22px">Score : 0</p>  
+  <p id="finalCoins">🪙 Pièces : 0</p>  
+  <button class="bigBtn" onclick="startGame()">🔄 REJOUER</button>  
+  <button class="bigBtn" style="background:#fff" onclick="showMenu()">🏠 MENU</button>  
+</div>  
+</div>  
+  
+<script>  
+const canvas=document.getElementById('game');  
+const ctx=canvas.getContext('2d');  
+let W=430,H=760;  
+let running=false,paused=false,score=0,coins=0,coinCount=0,speed=6,frame=0;  
+let best=parseInt(localStorage.getItem('baobab_best')||0);  
+let isPro=localStorage.getItem('baobab_pro')==='1';  
+let lane=1, lanes=[70,215,360];  
+let playerY=0, vy=0, jumping=false, sliding=false, slideTimer=0, invincible=0, magnet=0, doubleX=0;  
+let obstacles=[], coinArr=[], powerArr=[];  
+let groundY=640;  
+let PRO_CODE="KOLWEZI-2026";  
+document.getElementById('best').textContent='🏆 Record : '+best+(isPro?' | 👑 PRO ACTIF':'');  
+  
+function checkCode(){  
+  let v=document.getElementById('codeInput').value.trim().toUpperCase();  
+  if(v===PRO_CODE){localStorage.setItem('baobab_pro','1');isPro=true;document.getElementById('codeMsg').textContent='✅ PRO débloqué ! 2X permanent !';document.getElementById('codeMsg').style.color='#00ff00';}  
+  else{document.getElementById('codeMsg').textContent='❌ Code invalide. Contacte le créateur sur WhatsApp.';document.getElementById('codeMsg').style.color='#ffcccc';}  
+}  
+function showMenu(){document.getElementById('over').style.display='none';document.getElementById('menu').style.display='flex';running=false;}  
+function move(d){ if(!running||paused) return; lane=Math.max(0,Math.min(2,lane+d)); }  
+function doJump(){ if(!running||paused||jumping) return; jumping=true; vy=-16; }  
+function doSlide(){ if(!running||paused) return; sliding=true; slideTimer=28; }  
+  
+function startGame(){  
+  document.getElementById('menu').style.display='none';  
+  document.getElementById('over').style.display='none';  
+  running=true;paused=false;score=0;coins=0;coinCount=0;speed=6;frame=0;  
+  lane=1;obstacles=[];coinArr=[];powerArr=[];playerY=0;vy=0;jumping=false;sliding=false;invincible=0;magnet=0;doubleX=isPro?999999:0;  
+  document.getElementById('pauseBtn').textContent='⏸️';  
+  requestAnimationFrame(loop);  
+}  
+document.getElementById('pauseBtn').onclick=()=>{  
+  if(!running) return; paused=!paused;  
+  document.getElementById('pauseBtn').textContent=paused?'▶️':'⏸️';  
+  if(!paused) requestAnimationFrame(loop);  
+};  
+document.addEventListener('keydown',e=>{  
+  if(e.key==='ArrowLeft') move(-1);  
+  if(e.key==='ArrowRight') move(1);  
+  if(e.key==='ArrowUp'||e.key===' '){e.preventDefault();doJump();}  
+  if(e.key==='ArrowDown') doSlide();  
+  if(e.key==='p'||e.key==='P') document.getElementById('pauseBtn').click();  
+});  
+// Tactile swipe  
+let sx=0,sy=0;  
+canvas.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});  
+canvas.addEventListener('touchend',e=>{  
+  let dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy;  
+  if(Math.abs(dx)>Math.abs(dy)){ if(dx>30) move(1); if(dx<-30) move(-1); }  
+  else{ if(dy<-30) doJump(); if(dy>30) doSlide(); }  
+},{passive:true});  
+  
+function spawn(){  
+  if(frame%55===0){  
+    let l=Math.floor(Math.random()*3);  
+    let type=Math.floor(Math.random()*3);  
+    obstacles.push({lane:l,y:-60,type:type,h:type===2?90:55});  
+  }  
+  if(frame%28===0){  
+    let l=Math.floor(Math.random()*3);  
+    coinArr.push({lane:l,y:-30});  
+  }  
+  if(frame%480===0){  
+    let l=Math.floor(Math.random()*3);  
+    powerArr.push({lane:l,y:-30,kind:Math.random()<0.5?'magnet':'2x'});  
+  }  
+}  
+function drawBackground(){  
+  // ciel  
+  let g=ctx.createLinearGradient(0,0,0,H); g.addColorStop(0,'#87CEEB'); g.addColorStop(.55,'#FFD27A'); g.addColorStop(1,'#FF8C42');  
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);  
+  // soleil  
+  ctx.fillStyle='#FFD700'; ctx.beginPath(); ctx.arc(360,70,38,0,Math.PI*2); ctx.fill();  
+  // baobab loin  
+  ctx.fillStyle='#8B4513'; ctx.fillRect(30,90,28,120); ctx.fillStyle='#2E7D32';  
+  ctx.beginPath(); ctx.ellipse(44,95,70,22,0,0,Math.PI*2); ctx.fill();  
+  ctx.fillStyle='#8B4513'; ctx.fillRect(360,110,22,100);  
+  ctx.fillStyle='#2E7D32'; ctx.beginPath(); ctx.ellipse(371,115,55,18,0,0,Math.PI*2); ctx.fill();  
+  // sol - 3 voies  
+  ctx.fillStyle='#D2691E'; ctx.fillRect(0,180,W,H-180);  
+  ctx.fillStyle='#A0522D'; ctx.fillRect(0,180,W,8);  
+  // lignes  
+  ctx.strokeStyle='rgba(255,255,255,.8)'; ctx.lineWidth=5; ctx.setLineDash([18,18]);  
+  ctx.beginPath(); ctx.moveTo(143,180); ctx.lineTo(143,H); ctx.moveTo(287,180); ctx.lineTo(287,H); ctx.stroke(); ctx.setLineDash([]);  
+  // maisons  
+  ctx.fillStyle='#FFF3CD'; ctx.fillRect(0,180,55,60); ctx.fillStyle='#8B4513'; ctx.fillRect(0,180,55,12);  
+  ctx.fillStyle='#FFF3CD'; ctx.fillRect(375,180,55,60); ctx.fillStyle='#8B4513'; ctx.fillRect(375,180,55,12);  
+  ctx.fillStyle='#fff'; ctx.font='bold 13px Arial'; ctx.fillText('MARCHÉ',4,215); ctx.fillText('BAOBAB →',375,215);  
+  // défilement herbe  
+  ctx.fillStyle='#2E7D32';  
+  for(let i=0;i<6;i++){ let y=(frame* speed + i*150)%H; if(y>180) ctx.fillRect(i%2?10:400,y,18,8); }  
+}  
+function drawPlayer(){  
+  let x=lanes[lane];  
+  let y=groundY - playerY - (sliding?18:0);  
+  ctx.save(); ctx.translate(x,y);  
+  if(sliding){ ctx.fillStyle='#222'; ctx.fillRect(-28,18,56,28); }  
+  // corps  
+  ctx.fillStyle='#FF6B35'; ctx.fillRect(-14,0,28,32);  
+  ctx.fillStyle='#00BCD4'; ctx.fillRect(-16,30,32,18);  
+  // tête  
+  ctx.fillStyle='#5C3317'; ctx.beginPath(); ctx.arc(0,-12,16,0,Math.PI*2); ctx.fill();  
+  ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(0,-22,13,0,Math.PI); ctx.fill();  
+  // sac  
+  ctx.fillStyle='#FFCC00'; ctx.fillRect(10,-2,10,18);  
+  // jambes animation  
+  let leg=(Math.floor(frame/5)%2===0)?-6:6;  
+  ctx.fillStyle='#333'; ctx.fillRect(-10,48,8,16+leg); ctx.fillRect(4,48,8,16-leg);  
+  // ombre magnet  
+  if(magnet>0){ ctx.strokeStyle='#FF00FF'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(0,15,38,0,Math.PI*2); ctx.stroke(); }  
+  ctx.restore();  
+}  
+function loop(){  
+  if(!running||paused) return;  
+  frame++;  
+  if(doubleX>0) doubleX--;  
+  if(magnet>0) magnet--;  
+  if(invincible>0) invincible--;  
+  if(slideTimer>0){slideTimer--; if(slideTimer===0) sliding=false;}  
+  // physique saut  
+  if(jumping){ playerY+= -vy; vy+=0.9; if(playerY<=0){playerY=0;jumping=false;vy=0;} }  
+  // spawn  
+  spawn();  
+  speed=Math.min(13,6+frame/900);  
+  score+= (doubleX>0?2:1);  
+  // obstacles  
+  for(let i=obstacles.length-1;i>=0;i--){ let o=obstacles[i]; o.y+=speed;  
+    if(o.y>H+80) obstacles.splice(i,1);  
+    let px=lanes[lane], py=groundY-playerY;  
+    let ox=lanes[o.lane];  
+    if(Math.abs(ox-px)<42 && Math.abs(o.y-py)<48){  
+      if(invincible>0){ obstacles.splice(i,1); score+=50; }  
+      else if(o.type===2 && sliding){ /* passe sous barrière */ }  
+      else { gameOver(); return; }  
+    }  
+  }  
+  // pièces  
+  for(let i=coinArr.length-1;i>=0;i--){ let c=coinArr[i]; c.y+=speed;  
+    if(c.y>H) coinArr.splice(i,1);  
+    let px=lanes[lane];  
+    let dx=Math.abs(lanes[c.lane]-px);  
+    if(magnet>0 && c.y>groundY-140 && c.y<groundY+60 && dx<120){ c.lane=lane; }  
+    if(dx<34 && Math.abs(c.y-(groundY-playerY))<45){ coinArr.splice(i,1); coinCount++; coins+= (doubleX>0?2:1); score+=20; }  
+  }  
+  // pouvoirs  
+  for(let i=powerArr.length-1;i>=0;i--){ let p=powerArr[i]; p.y+=speed;  
+    if(p.y>H) powerArr.splice(i,1);  
+    if(Math.abs(lanes[p.lane]-lanes[lane])<36 && Math.abs(p.y-(groundY-playerY))<45){  
+      powerArr.splice(i,1);  
+      if(p.kind==='magnet'){magnet=500; invincible=120;}  
+      else{doubleX=600; invincible=80;}  
+    }  
+  }  
+  // dessin  
+  drawBackground();  
+  // pièces  
+  coinArr.forEach(c=>{ ctx.fillStyle='#FFD700'; ctx.strokeStyle='#B8860B'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(lanes[c.lane],c.y,15,0,Math.PI*2); ctx.fill(); ctx.stroke(); ctx.fillStyle='#5A2D00'; ctx.font='bold 14px Arial'; ctx.textAlign='center'; ctx.fillText('🌳',lanes[c.lane],c.y+5); });  
+  // pouvoirs  
+  powerArr.forEach(p=>{ ctx.font='28px Arial'; ctx.textAlign='center'; ctx.fillText(p.kind==='magnet'?'🧲':'⚡',lanes[p.lane],p.y); });  
+  // obstacles  
+  obstacles.forEach(o=>{  
+    let x=lanes[o.lane];  
+    if(o.type===0){ ctx.fillStyle='#8B4513'; ctx.fillRect(x-32,o.y,64,42); ctx.fillStyle='#FFCC00'; ctx.fillRect(x-32,o.y,64,8); ctx.fillStyle='#fff'; ctx.font='bold 11px Arial'; ctx.textAlign='center'; ctx.fillText('CAISSE',x,o.y+26); }  
+    else if(o.type===1){ ctx.fillStyle='#5A2D00'; ctx.beginPath(); ctx.arc(x,o.y+20,26,0,Math.PI*2); ctx.fill(); ctx.fillStyle='#8B4513'; ctx.fillRect(x-30,o.y+12,60,16); }  
+    else{ ctx.fillStyle='#D2A679'; ctx.fillRect(x-38,o.y,76,14); ctx.fillStyle='#8B4513'; for(let k=-1;k<=1;k++) ctx.fillRect(x+k*24-3,o.y+14,6,30); ctx.fillStyle='#FF4444'; ctx.font='bold 11px Arial'; ctx.textAlign='center'; ctx.fillText('⚠️ GLISSE !',x,o.y-6); }  
+  });  
+  drawPlayer();  
+  document.getElementById('score').textContent=Math.floor(score);  
+  document.getElementById('coins').textContent='🪙 '+coinCount;  
+  document.getElementById('power').style.display=(doubleX>0&&!isPro)?'block':'none';  
+  if(doubleX>0&&!isPro) document.getElementById('power').textContent='⚡ 2X : '+Math.ceil(doubleX/60)+'s';  
+  requestAnimationFrame(loop);  
+}  
+function gameOver(){  
+  running=false;  
+  if(score>best){best=Math.floor(score); localStorage.setItem('baobab_best',best);}  
+  document.getElementById('best').textContent='🏆 Record : '+best;  
+  document.getElementById('finalScore').textContent='Score : '+Math.floor(score);  
+  document.getElementById('finalCoins').textContent='🪙 Pièces : '+coinCount+' | Record : '+best;  
+  document.getElementById('over').style.display='flex';  
+}  
+</script>  
+</body>  
+</html>  
